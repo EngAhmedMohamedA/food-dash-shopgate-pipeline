@@ -139,8 +139,15 @@ jobs:
           docker run --rm -t --network host \
             -v "$PWD:/zap/wrk:rw" -w /zap/wrk \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://127.0.0.1:3000 \
-            -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff -d
+            bash -c '
+              set +e
+              zap-baseline.py -t http://127.0.0.1:3000 \
+                -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff -d
+              zap_exit=$?
+              echo "ZAP daemon log (last 120 lines):"
+              tail -n 120 /home/zap/.ZAP/zap.log || true
+              exit "$zap_exit"
+            '
           zap_exit=$?
           set -e
           echo "ZAP exit code: $zap_exit"
