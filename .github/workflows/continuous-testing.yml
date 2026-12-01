@@ -136,11 +136,11 @@ jobs:
         run: |
           # Use the documented baseline CLI exit codes for the ZAP gate decision.
           set +e
-          docker run --rm --network host \
+          docker run --rm -t --network host \
             -v "$PWD:/zap/wrk:rw" -w /zap/wrk \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://127.0.0.1:3000 \
-            -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff
+            -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff -d
           zap_exit=$?
           set -e
           echo "ZAP exit code: $zap_exit"
