@@ -1,11 +1,12 @@
-# Evidence to collect from the real repository
+# Evidence index
 
-Save genuine screenshots and links here after the following events occur:
+All linked run records below are genuine GitHub Actions runs from this repository.
 
-- Green `main` workflow, including all four jobs and the quality gate.
-- Published Pages report.
-- `main` branch protection with required `quality-gate`, up-to-date branch and bypass disabled.
-- Three seeded-fault pull requests: failing UI/API test, impossible k6 threshold (exit 99), and ZAP rule configured to FAIL; each must show the red quality gate and blocked merge.
-- Fixed green result for each seeded-fault pull request.
+- Latest green main workflow, including API, UI, k6, ZAP, quality gate and Pages job: [run #7](https://github.com/EngAhmedMohamedA/food-dash-shopgate-pipeline/actions/runs/46670812409).
+- ZAP workspace permission fix through a reviewed PR: [PR #1](https://github.com/EngAhmedMohamedA/food-dash-shopgate-pipeline/pull/1).
+- Branch protection is enabled on `main`: PR required, `quality-gate` required, branch must be current, and bypass list empty. Capture a real screenshot in this folder when convenient.
+- Pages deployment job succeeded in run #7, but direct URL verification returned 404; a follow-up workflow change fixes the nested report path and still needs a green deployment plus URL check.
 
-Screenshots should be captured from the actual GitHub or local test page. Do not add mockups, altered run states, or screenshots that imply an event happened when it did not.
+The assignment's three seeded-fault PR cycles (UI/API failure, impossible k6 threshold, and ZAP `FAIL` alert), each showing a blocked merge and then a fixed green result, are not complete. No screenshots for these events are included or implied.
+
+Screenshots must be captured from the real browser or GitHub interface. Crop the browser toolbar and Windows taskbar as requested, but do not alter the page content or manufacture an event.

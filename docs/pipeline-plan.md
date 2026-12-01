@@ -38,6 +38,8 @@ The workflow has `contents: read` globally. Only the Pages deployment job receiv
 
 The workflow and local command pass `--autooff` so the baseline CLI's documented exit values drive the gate: 0 means no FAIL/WARN, 2 means WARN-only, 1 means a rule marked `FAIL` fired, and 3 means the scan did not complete. Exit code 2 is allowed only when every actual alert is recorded with its plugin ID, risk, reproduction evidence, decision and follow-up in `zap-triage.md`. Codes 1 and 3 fail the job. No exit code is treated as success without reading the report.
 
-## Evidence still to collect
+## Hosted verification and remaining evidence
 
-The following evidence must come from real GitHub runs after the repository is configured: green run on `main`, Pages URL, branch protection settings, and three separate seeded-fault pull requests (UI/API failure, impossible k6 threshold, and ZAP FAIL rule) showing a red `quality-gate` and blocked merge, each followed by a fixed green result. Run IDs, pull-request URLs, screenshots and measured values are deliberately left blank until those events occur.
+The repository is public and its `main` branch has an active ruleset requiring a pull request, the `quality-gate` check and an up-to-date branch, with no bypass. Main run #7 passed API, UI, k6, ZAP and the quality gate, then published the report artifact. The report URL returned 404 during verification because the artifact's directory layout put `index.html` below the Pages root; the workflow now publishes the report's inner directory. Verify the deployed URL again after that workflow fix merges.
+
+The assignment's three seeded-fault PR demonstrations remain outstanding: UI/API failure, impossible k6 threshold (exit 99), and a ZAP rule configured to FAIL. Each still needs an actual red required gate with merge blocked and a fixed green result. Do not treat existing implementation PR #1 as one of those seeded-fault demonstrations.
