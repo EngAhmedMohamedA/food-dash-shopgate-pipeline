@@ -1,0 +1,218 @@
+name: FoodDash Continuous Testing
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: api-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run API tests
+        run: npm run test:api
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+      - name: Upload API report and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-api
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  ui-tests:
+    name: ui-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser regression tests
+        run: npm run test:ui
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+      - name: Upload UI report and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-ui
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  perf-smoke:
+    name: perf-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the local store
+        run: npm run start > app.log 2>&1 &
+      - name: Wait for local API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat app.log
+          exit 1
+      - name: Run two-user, 30-second k6 smoke gate
+        run: |
+          docker run --rm --add-host=host.docker.internal:host-gateway \
+            -e BASE_URL=http://host.docker.internal:3000 \
+            -v "$PWD:/work" -w /work grafana/k6:latest \
+            run --summary-export=/work/perf-summary.json /work/perf/smoke.js
+      - name: Run the bounded load profile on main or manual dispatch
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        run: |
+          docker run --rm --add-host=host.docker.internal:host-gateway \
+            -e BASE_URL=http://host.docker.internal:3000 \
+            -v "$PWD:/work" -w /work grafana/k6:latest \
+            run --summary-export=/work/perf-load-summary.json /work/perf/load.js
+      - name: Upload k6 summaries and server log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-results
+          path: |
+            perf-summary.json
+            perf-load-summary.json
+            app.log
+          retention-days: 14
+
+  security-zap:
+    name: security-zap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the local store
+        run: npm run start > app.log 2>&1 &
+      - name: Wait for local API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat app.log
+          exit 1
+      - name: Prepare report directory
+        run: chmod a+w zap
+      - name: Run the authorized passive baseline scan
+        shell: bash
+        run: |
+          # Use the documented baseline CLI exit codes for the ZAP gate decision.
+          set +e
+          docker run --rm --add-host=host.docker.internal:host-gateway \
+            -v "$PWD:/zap/wrk:rw" -w /zap/wrk \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://host.docker.internal:3000 \
+            -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff
+          zap_exit=$?
+          set -e
+          echo "ZAP exit code: $zap_exit"
+          case "$zap_exit" in
+            0|2) echo "Decision: PASS (exit code $zap_exit; warnings are tracked in zap-triage.md)" ;;
+            1) echo "Decision: FAIL - a rule set to FAIL triggered"; exit 1 ;;
+            3) echo "Decision: FAIL - the scan did not complete"; exit 1 ;;
+            *) echo "Decision: FAIL - unexpected exit code"; exit 1 ;;
+          esac
+      - name: Upload ZAP reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-reports
+          path: |
+            zap/baseline.html
+            zap/baseline.json
+            app.log
+          retention-days: 14
+
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    needs: [api-tests, ui-tests, perf-smoke, security-zap]
+    if: ${{ always() }}
+    timeout-minutes: 2
+    steps:
+      - name: Print gate results
+        run: |
+          echo "api-tests: ${{ needs.api-tests.result }}"
+          echo "ui-tests: ${{ needs.ui-tests.result }}"
+          echo "perf-smoke: ${{ needs.perf-smoke.result }}"
+          echo "security-zap: ${{ needs.security-zap.result }}"
+      - name: Fail unless every gate passed
+        shell: bash
+        run: |
+          failed=0
+          for result in \
+            "api-tests=${{ needs.api-tests.result }}" \
+            "ui-tests=${{ needs.ui-tests.result }}" \
+            "perf-smoke=${{ needs.perf-smoke.result }}" \
+            "security-zap=${{ needs.security-zap.result }}"; do
+            echo "$result"
+            if [[ "$result" != *=success ]]; then failed=1; fi
+          done
+          if [[ "$failed" -ne 0 ]]; then
+            echo "Quality gate failed; merge must stay blocked."
+            exit 1
+          fi
+          echo "Quality gate passed."
+
+  publish-report:
+    name: publish-report
+    runs-on: ubuntu-latest
+    needs: [api-tests, ui-tests, perf-smoke, security-zap, quality-gate]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.quality-gate.result == 'success' }}
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: playwright-report-ui
+          path: playwright-report
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: playwright-report
+      - name: Deploy the UI report
+        id: deployment
+        uses: actions/deploy-pages@v4

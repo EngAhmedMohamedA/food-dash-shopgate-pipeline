@@ -1,0 +1,25 @@
+{
+  "name": "food-dash-shopgate-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic FoodDash storefront used to exercise continuous test gates.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node app/server.js",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

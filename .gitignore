@@ -1,0 +1,16 @@
+node_modules/
+playwright-report/
+test-results/
+.env
+zap-report.html
+zap-report.json
+perf-output.txt
+perf-summary.json
+perf-load-summary.json
+app.log
+zap/baseline.html
+zap/baseline.json
+zap.yaml
+
+# Local scanner output
+zap.out
