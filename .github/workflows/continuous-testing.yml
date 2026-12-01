@@ -86,15 +86,15 @@ jobs:
           exit 1
       - name: Run two-user, 30-second k6 smoke gate
         run: |
-          docker run --rm --add-host=host.docker.internal:host-gateway \
-            -e BASE_URL=http://host.docker.internal:3000 \
+          docker run --rm --network host \
+            -e BASE_URL=http://127.0.0.1:3000 \
             -v "$PWD:/work" -w /work grafana/k6:latest \
             run --summary-export=/work/perf-summary.json /work/perf/smoke.js
       - name: Run the bounded load profile on main or manual dispatch
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         run: |
-          docker run --rm --add-host=host.docker.internal:host-gateway \
-            -e BASE_URL=http://host.docker.internal:3000 \
+          docker run --rm --network host \
+            -e BASE_URL=http://127.0.0.1:3000 \
             -v "$PWD:/work" -w /work grafana/k6:latest \
             run --summary-export=/work/perf-load-summary.json /work/perf/load.js
       - name: Upload k6 summaries and server log
@@ -136,10 +136,10 @@ jobs:
         run: |
           # Use the documented baseline CLI exit codes for the ZAP gate decision.
           set +e
-          docker run --rm --add-host=host.docker.internal:host-gateway \
+          docker run --rm --network host \
             -v "$PWD:/zap/wrk:rw" -w /zap/wrk \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://host.docker.internal:3000 \
+            zap-baseline.py -t http://127.0.0.1:3000 \
             -c zap/baseline.conf -r zap/baseline.html -J zap/baseline.json --autooff
           zap_exit=$?
           set -e
