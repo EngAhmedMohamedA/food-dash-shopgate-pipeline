@@ -219,7 +219,10 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: playwright-report
+          # The UI artifact preserves the playwright-report/ directory because
+          # test-results/ is uploaded alongside it. Publish the report's inner
+          # directory so index.html is at the Pages site root.
+          path: playwright-report/playwright-report
       - name: Deploy the UI report
         id: deployment
         uses: actions/deploy-pages@v4
