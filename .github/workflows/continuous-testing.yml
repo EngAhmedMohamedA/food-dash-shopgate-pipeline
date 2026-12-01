@@ -130,7 +130,7 @@ jobs:
           cat app.log
           exit 1
       - name: Prepare report directory
-        run: chmod a+w zap
+        run: chmod a+w . zap
       - name: Run the authorized passive baseline scan
         shell: bash
         run: |
@@ -223,3 +223,4 @@ jobs:
       - name: Deploy the UI report
         id: deployment
         uses: actions/deploy-pages@v4
+
